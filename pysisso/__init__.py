@@ -1,7 +1,19 @@
-# -*- coding: utf-8 -*-
-# Copyright (c) 2020, Matgenix SRL, All rights reserved.
-# Distributed open source for academic and non-profit users.
-# Contact Matgenix for commercial usage.
-# See LICENSE file for details.
+"""Modern scikit-learn interface for SISSO 3.5."""
 
-"""Main module of pysisso package."""
+from pysisso.inputs import SISSOInput, TrainingData
+from pysisso.jobs import SISSORunResult, run_sisso
+from pysisso.outputs import SISSODescriptor, SISSOModel, SISSOOutput
+from pysisso.sklearn import SISSORegressor
+
+__all__ = [
+    "SISSODescriptor",
+    "SISSOInput",
+    "SISSOModel",
+    "SISSOOutput",
+    "SISSORegressor",
+    "SISSORunResult",
+    "TrainingData",
+    "run_sisso",
+]
+
+__version__ = "1.0.0"

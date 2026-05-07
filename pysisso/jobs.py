@@ -1,76 +1,82 @@
-# -*- coding: utf-8 -*-
-# Copyright (c) 2020, Matgenix SRL, All rights reserved.
-# Distributed open source for academic and non-profit users.
-# Contact Matgenix for commercial usage.
-# See LICENSE file for details.
+"""Execution helpers for external SISSO runs."""
 
-"""Module containing the custodian jobs for SISSO."""
+from __future__ import annotations
 
+import shutil
 import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Sequence
 
-from custodian.custodian import Job  # type: ignore
-from monty.os.path import which  # type: ignore
+
+@dataclass(frozen=True)
+class SISSORunResult:
+    """Files and process metadata from one SISSO run."""
+
+    command: list[str]
+    returncode: int
+    work_dir: Path
+    stdout_path: Path
+    stderr_path: Path
+    output_path: Path
 
 
-class SISSOJob(Job):
-    """Custodian Job to run SISSO."""
+def resolve_executable(executable: str) -> str:
+    path = shutil.which(executable)
+    if path is None:
+        executable_path = Path(executable)
+        if executable_path.exists():
+            return str(executable_path)
+        raise FileNotFoundError(
+            f"SISSO executable {executable!r} was not found. Compile SISSO 3.5 "
+            "separately and pass its path via executable=..."
+        )
+    return path
 
-    INPUT_FILE = "SISSO.in"
-    TRAINING_DATA_DILE = "train.dat"
 
-    def __init__(
-        self,
-        SISSO_exe: str = "SISSO",
-        nprocs: int = 1,
-        stdout_file: str = "SISSO.log",
-        stderr_file: str = "SISSO.err",
-    ):
-        """Construct SISSOJob class.
+def run_sisso(
+    *,
+    work_dir: str | Path,
+    executable: str = "SISSO",
+    mpi_command: Sequence[str] | None = None,
+    timeout: float | None = None,
+    stdout_file: str = "SISSO.log",
+    stderr_file: str = "SISSO.err",
+) -> SISSORunResult:
+    """Run the external SISSO executable in ``work_dir``."""
 
-        Args:
-            SISSO_exe: Name of the SISSO executable.
-            nprocs: Number of processors for the job.
-            stdout_file: Name of the output file (default: SISSO.log).
-            stderr_file: Name of the error file (default: SISSO.err).
-        """
-        self.SISSO_exe = SISSO_exe
-        self.nprocs = nprocs
-        self.stdout_file = stdout_file
-        self.stderr_file = stderr_file
+    work_path = Path(work_dir)
+    command = [resolve_executable(executable)]
+    if mpi_command is not None:
+        command = list(mpi_command) + command
 
-    def setup(self):  # pragma: no cover
-        """Not needed for SISSO."""
-        pass
+    stdout_path = work_path / stdout_file
+    stderr_path = work_path / stderr_file
+    with stdout_path.open("w", encoding="utf-8") as stdout, stderr_path.open("w", encoding="utf-8") as stderr:
+        completed = subprocess.run(
+            command,
+            cwd=work_path,
+            stdout=stdout,
+            stderr=stderr,
+            timeout=timeout,
+            check=False,
+        )
 
-    def run(self) -> subprocess.Popen:
-        """Run SISSO.
+    output_path = work_path / "SISSO.out"
+    if completed.returncode != 0:
+        stderr_text = stderr_path.read_text(encoding="utf-8", errors="replace")
+        raise RuntimeError(
+            f"SISSO failed with return code {completed.returncode}. "
+            f"stderr: {stderr_text.strip()}"
+        )
+    if not output_path.exists():
+        raise RuntimeError("SISSO finished without writing SISSO.out.")
 
-        Returns:
-            a Popen process.
-        """
-        exe = which(self.SISSO_exe)
-        if exe is None:
-            raise ValueError(
-                "SISSOJob requires the SISSO executable to be in the path.\n"
-                'Default executable name is "SISSO" and you provided "{}".\n'
-                "Download the SISSO code at https://github.com/rouyang2017/SISSO "
-                "and compile the executable or fix the name of your executable.".format(
-                    self.SISSO_exe
-                )
-            )
-
-        if (
-            self.nprocs > 1
-        ):  # pragma: no cover # Reason: obviously not yet implemented section of code.
-            raise NotImplementedError("Running SISSO with MPI not yet implemented.")
-        else:
-            cmd = exe
-
-        with open(self.stdout_file, "w") as f_stdout, open(
-            self.stderr_file, "w", buffering=1
-        ) as f_stderr:
-            p = subprocess.Popen(cmd, stdin=None, stdout=f_stdout, stderr=f_stderr)
-        return p
-
-    def postprocess(self):
-        """Not needed for SISSO."""
+    return SISSORunResult(
+        command=command,
+        returncode=completed.returncode,
+        work_dir=work_path,
+        stdout_path=stdout_path,
+        stderr_path=stderr_path,
+        output_path=output_path,
+    )

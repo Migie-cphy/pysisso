@@ -1,41 +1,40 @@
-..
-   Copyright (c) 2020, Matgenix SRL, All rights reserved.
-   Distributed open source for academic and non-profit users.
-   Contact Matgenix for commercial usage.
-   See LICENSE file for details.
+pysisso
+=======
 
-**Warning!!**
+``pysisso`` is a modern Python 3.11+ scikit-learn wrapper for the official
+SISSO 3.5 executable.
 
-**The pysisso package has been archived. There was not much attraction from users anymore and no time to maintain. Also the new SISSO++ package, reimplemented in C++ and with python
-bindings is likely to be more efficient and used. More information here: https://sissopp_developers.gitlab.io/sissopp/#**
+The package does not bundle or compile SISSO. Compile SISSO separately from the
+official repository, make the executable available on ``PATH`` as ``SISSO``, or
+pass its path with ``executable=...``.
 
-**If you still have a need and would like support from us to revive the pysisso package, don't hesitate to contact us at** info@matgenix.com.
+Basic usage
+-----------
 
-Python interface to the SISSO (Sure Independence Screening and Sparsifying Operator) method.
-============================================================================================
+.. code-block:: python
 
-The pysisso package is a python interface to the SISSO code (https://github.com/rouyang2017/SISSO).
+    import numpy as np
+    from pysisso import SISSORegressor
 
-The interface has been developed in accordance with scikit-learn's API so that SISSO can be directly integrated in sklearn's pipelines or cross-validation schemes for example.
+    X = np.array([[1.0], [2.0], [3.0]])
+    y = np.array([3.0, 5.0, 7.0])
 
-The documentation is available here: https://matgenix.github.io/pysisso/.
+    model = SISSORegressor(
+        desc_dim=1,
+        ops="(+)(-)",
+        fcomplexity=0,
+        nf_sis=20,
+        executable="SISSO",
+    )
+    model.fit(X, y)
+    print(model.predict([[4.0]]))
 
-Installation
-------------
+Current scope
+-------------
 
-pysisso is available on Pypi and is easily installed with:
+- Regression only.
+- SISSO 3.5 input keywords, including ``ops``, ``fcomplexity``, ``funit``,
+  ``nf_sis``, ``method_so``, and ``nmodel``.
+- scikit-learn-style ``fit``/``predict``, cloning, pipelines, and serialization.
+- SISSO is treated as an external executable.
 
-    pip install pysisso
-
-Usage examples
---------------
-
-Currently, pysisso provides a few usage examples in the *examples_usage* directory.
-
-Copyright
----------
-
-Copyright (c) 2020, Matgenix SRL, All rights reserved.
-Distributed open source for academic and non-profit users.
-Contact Matgenix for commercial usage.
-See LICENSE file for details.
